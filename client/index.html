@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScpGram V2</title>
+  <link rel="icon" type="image/svg+xml" href="icons/app.svg?v=20260509-appicon">
+  <link rel="stylesheet" href="styles.css?v=62">
+</head>
+<body>
+  <script>
+    (() => {
+      const params = new URLSearchParams(window.location.search || "");
+      if (!params.has("reset-client")) return;
+      try { window.localStorage.clear(); } catch {}
+      try { window.sessionStorage.clear(); } catch {}
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistrations()
+          .then((registrations) => registrations.forEach((registration) => registration.unregister()))
+          .catch(() => {});
+      }
+      if ("caches" in window) {
+        caches.keys()
+          .then((keys) => keys.forEach((key) => caches.delete(key)))
+          .catch(() => {});
+      }
+    })();
+  </script>
+
+  <section id="authScreen" class="auth-container">
+    <div class="auth-box">
+      <div class="auth-header">
+        <div class="logo">S</div>
+        <h1>ScpGram</h1>
+      </div>
+
+      <form id="authForm" class="auth-form">
+        <h2 id="authTitle">Вход</h2>
+
+        <div class="form-group">
+          <input type="text" id="loginInput" placeholder="Логин" autocomplete="username" required>
+        </div>
+
+        <div class="form-group">
+          <input type="password" id="passwordInput" placeholder="Пароль" autocomplete="current-password" required>
+        </div>
+
+        <div class="form-group hidden" id="confirmField">
+          <input type="password" id="confirmInput" placeholder="Повторите пароль" autocomplete="new-password">
+        </div>
+
+        <button id="authSubmitBtn" class="auth-btn" type="submit">Войти</button>
+
+        <button id="modeToggleBtn" class="auth-switch-btn" type="button">Создать аккаунт</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="layout" class="hidden">
+    <aside id="sidebar">
+      <div class="sidebar-account">
+        <button id="profileBtn" class="sidebar-account-button" type="button" title="Профиль">
+          <span class="sidebar-account-banner" aria-hidden="true">
+            <img class="sidebar-account-banner-image" alt="" aria-hidden="true">
+          </span>
+          <span class="sidebar-account-row">
+            <span class="sidebar-account-avatar">
+              <img class="sidebar-account-avatar-image" alt="" aria-hidden="true">
+              <span class="sidebar-account-avatar-fallback">S</span>
+            </span>
+            <span class="sidebar-account-copy">
+              <strong>ScpGram</strong>
+              <small>@username</small>
+            </span>
+            <span class="sidebar-account-more" id="sidebarAccountMore" aria-label="Показать аккаунты" aria-expanded="false" role="button" tabindex="0"><img src="icons/angle-right.svg" width="18" height="18" alt=""></span>
+          </span>
+        </button>
+
+        <div id="sidebarAccountMenu" class="sidebar-account-menu hidden" role="menu" aria-label="Аккаунты">
+          <div id="sidebarAccountsList" class="sidebar-accounts-list"></div>
+          <button id="sidebarAddAccountBtn" type="button" role="menuitem" class="sidebar-account-menu-add">+ Добавить аккаунт</button>
+          <button id="sidebarLogoutBtn" type="button" role="menuitem">Выйти из аккаунта</button>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Основная навигация">
+        <button id="sidebarChatsBtn" class="sidebar-nav-item active" type="button" data-sidebar-tab="chats">
+          <img src="icons/tab-chats.svg" width="22" height="22" alt="">
+          <span>Чаты</span>
+        </button>
+
+        <button id="sidebarNewsBtn" class="sidebar-nav-item" type="button" data-sidebar-tab="feed">
+          <img src="icons/tab-home.svg" width="22" height="22" alt="Лента">
+          <span>Лента</span>
+        </button>
+
+        <button id="sidebarCallsBtn" class="sidebar-nav-item" type="button" data-sidebar-tab="calls">
+          <img src="icons/phone-call.svg" width="22" height="22" alt="">
+          <span>Звонки</span>
+        </button>
+
+        <button id="sidebarSettingsBtn" class="sidebar-nav-item" type="button" data-sidebar-tab="settings">
+          <img src="icons/line/settings.svg" width="22" height="22" alt="">
+          <span>Настройки</span>
+        </button>
+
+        <button id="sidebarCreateChatBtn" class="sidebar-nav-item" type="button">
+          <img src="icons/add-chat.svg" width="22" height="22" alt="">
+          <span>Создать чат</span>
+        </button>
+
+      </nav>
+
+      <div class="sidebar-footer" aria-hidden="true"></div>
+    </aside>
+
+    <div class="layout-resizer layout-resizer-sidebar" data-resizer="sidebar" role="separator" aria-orientation="vertical" aria-label="Изменить ширину навигации"></div>
+
+    <section id="chatList">
+      <div class="chat-list-header">
+        <h2 id="chatListTitle">Чаты</h2>
+
+        <div class="chat-list-actions">
+          <button id="profileBtnMobile" class="action-btn profile-mobile-btn" title="Профиль">
+            <img src="icons/user.svg" width="20" height="20" alt="profile">
+          </button>
+
+          <button id="createChatBtn" class="create-chat-btn" title="Новый диалог">+</button>
+        </div>
+      </div>
+
+      <div class="list-tabs">
+        <button id="tabChatsBtn" class="list-tab active" type="button">Чаты</button>
+        <button id="tabCallsBtn" class="list-tab" type="button">Звонки</button>
+</div>
+
+      <div class="list-search">
+        <input id="userSearchInput" type="text" placeholder="Поиск по логину...">
+      </div>
+
+      <div id="chatListContent"></div>
+    </section>
+
+    <div class="layout-resizer layout-resizer-chat-list" data-resizer="chat-list" role="separator" aria-orientation="vertical" aria-label="Изменить ширину списка чатов"></div>
+
+    <main id="chat">
+      <header id="chatHeader">
+        <button id="backBtn" class="action-btn back-btn" title="Назад">
+          <img src="icons/angle-left.svg" width="20" height="20" alt="back">
+        </button>
+
+        <div class="chat-user">
+          <div class="avatar" id="chatAvatar">S</div>
+          <div class="info">
+            <div class="name" id="chatName">Выберите чат</div>
+            <div class="status" id="chatStatus">Список слева использует дизайн v1, а сообщения шифруются в v2.</div>
+          </div>
+        </div>
+
+        <div class="chat-actions" id="chatActions">
+          <button id="chatSearchBtn" class="action-btn hidden" title="Поиск по чату" type="button">
+            <img src="icons/search.svg" width="20" height="20" alt="search">
+          </button>
+          <button id="joinCallBtn" class="action-btn hidden" title="Войти в активный звонок" type="button">
+            <img src="icons/phone-call.svg" width="20" height="20" alt="join-call">
+          </button>
+          <button id="callAudioBtn" class="action-btn hidden" title="Звонок" type="button">
+            <img src="icons/phone-call.svg" width="20" height="20" alt="call">
+          </button>
+
+          <button id="callVideoBtn" class="action-btn hidden" title="Видеозвонок" type="button">
+            <img src="icons/video.svg" width="20" height="20" alt="video">
+          </button>
+
+          <button id="chatManageBtn" class="action-btn hidden" title="Управление чатом" type="button">
+            <img src="icons/menu-burger.svg" width="20" height="20" alt="manage">
+          </button>
+
+        </div>
+      </header>
+
+      <div id="pinnedBar" class="pinned-bar hidden">
+        <button id="pinnedBarMain" class="pinned-bar-main" type="button">
+          <div class="pinned-bar-label">Закреплено</div>
+          <div id="pinnedBarText" class="pinned-bar-text"></div>
+        </button>
+        <button id="pinnedBarClearBtn" class="pinned-bar-clear hidden" type="button" title="Открепить">&times;</button>
+      </div>
+
+      <div id="chatSearchBar" class="chat-search-bar hidden">
+        <input id="chatSearchInput" class="chat-search-input" type="text" placeholder="Поиск по сообщениям...">
+        <div id="chatSearchCount" class="chat-search-count">0</div>
+        <button id="chatSearchPrevBtn" class="message-action-btn" type="button" title="Предыдущее">↑</button>
+        <button id="chatSearchNextBtn" class="message-action-btn" type="button" title="Следующее">↓</button>
+        <button id="chatSearchCloseBtn" class="reply-bar-close" type="button" title="Закрыть поиск">&times;</button>
+      </div>
+
+      <section id="profileHome" class="hidden">
+        <div class="profile-home-card">
+          <div class="profile-home-top">
+            <button id="profileHomeBackBtn" class="btn-secondary profile-home-back hidden" type="button">
+              <img src="icons/angle-left.svg" width="16" height="16" alt="back">
+              <span>Назад</span>
+            </button>
+          </div>
+
+          <div class="profile-home-avatar" id="profileHomeAvatar">S</div>
+          <div class="profile-home-name" id="profileHomeName">ScpGram</div>
+          <div class="profile-home-tag" id="profileHomeTag">End-to-end encryption enabled</div>
+
+          <div class="profile-home-actions">
+            <button id="profileHomeLogoutBtn" class="btn-secondary" type="button">Выйти</button>
+          </div>
+        </div>
+      </section>
+<section id="callsHome" class="news-panel hidden">
+        <div class="news-title-row">
+          <button id="callsBackBtn" class="btn-secondary" type="button">Назад</button>
+          <div class="news-title">Звонки</div>
+          <div></div>
+        </div>
+
+        <div id="callsContent" class="news-content"></div>
+      </section>
+
+
+      <div id="messages"></div>
+      <div id="typingBar" class="typing-bar hidden"></div>
+      <div id="replyBar" class="reply-bar hidden">
+        <div class="reply-bar-body">
+          <div class="reply-bar-label">Ответ</div>
+          <div id="replyBarText" class="reply-bar-text"></div>
+        </div>
+        <button id="replyBarCloseBtn" class="reply-bar-close" type="button" title="Отменить ответ">&times;</button>
+      </div>
+
+      <div id="editBar" class="reply-bar hidden">
+        <div class="reply-bar-body edit-bar-body">
+          <div class="reply-bar-label">Редактирование</div>
+          <div id="editBarText" class="reply-bar-text"></div>
+        </div>
+        <button id="editBarCloseBtn" class="reply-bar-close" type="button" title="Отменить редактирование">&times;</button>
+      </div>
+
+      <div id="messageInput">
+        <button id="voiceRecordBtn" class="action-btn composer-media-btn" title="Voice message" type="button" disabled>
+          <img src="icons/micro.svg" width="20" height="20" alt="voice">
+        </button>
+        <button id="fileAttachBtn" class="action-btn composer-media-btn" title="Attach file" type="button" disabled>
+          <img src="icons/paperclip.svg" width="20" height="20" alt="attach">
+        </button>
+        <input id="fileAttachInput" class="hidden" type="file">
+        <div class="input-wrapper">
+          <input id="textInput" placeholder="Введите текст..." disabled>
+        </div>
+
+        <button id="sendBtn" class="send-btn" title="Отправить" type="button" disabled>
+          <img src="icons/send.svg" width="20" height="20" alt="send">
+        </button>
+      </div>
+
+      <div id="appStatusBar" class="app-status-bar"></div>
+    </main>
+  </div>
+
+  <template id="removedSettingsModal">
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Кастомизация</h2>
+        <button id="settingsCloseBtn" class="modal-close" title="Закрыть" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-scroll-nav" id="settingsScrollNav">
+          <button type="button" data-settings-scroll="themePresets">Готовые темы</button>
+          <button type="button" data-settings-scroll="themePreviewCard">Предпросмотр</button>
+          <button type="button" data-settings-scroll="themeAccent">Цвета</button>
+          <button type="button" data-settings-scroll="themeDensity">Макет</button>
+          <button type="button" data-settings-scroll="themeVibe">Эффекты</button>
+        </div>
+        <div class="theme-presets" id="themePresets">
+          <button type="button" data-theme-preset="forest">Forest</button>
+          <button type="button" data-theme-preset="neon">Neon</button>
+          <button type="button" data-theme-preset="ocean">Ocean</button>
+          <button type="button" data-theme-preset="sand">Sand</button>
+          <button type="button" data-theme-preset="negative">Негатив</button>
+        </div>
+        <div class="theme-preview-card" id="themePreviewCard" aria-hidden="true">
+          <div class="theme-preview-sidebar">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <div class="theme-preview-chat">
+            <div class="theme-preview-top"></div>
+            <div class="theme-preview-bubble in">Encrypted preview</div>
+            <div class="theme-preview-bubble out">Looks good</div>
+            <div class="theme-preview-input"></div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Акцент</label>
+            <input type="color" id="themeAccent">
+          </div>
+          <div class="form-group">
+            <label>Фон приложения</label>
+            <input type="color" id="themeBg">
+          </div>
+          <div class="form-group">
+            <label>Панели</label>
+            <input type="color" id="themePanel">
+          </div>
+          <div class="form-group">
+            <label>Панели темнее</label>
+            <input type="color" id="themePanel2">
+          </div>
+          <div class="form-group">
+            <label>Текст</label>
+            <input type="color" id="themeText">
+          </div>
+          <div class="form-group">
+            <label>Скругление</label>
+            <input type="range" id="themeRadius" min="8" max="28" step="1">
+          </div>
+          <div class="form-group">
+            <label>Фон чата</label>
+            <input type="color" id="themeChatBg">
+          </div>
+          <div class="form-group">
+            <label>Картинка чата (URL)</label>
+            <input type="text" id="themeChatBgImage" placeholder="https://...">
+          </div>
+          <div class="form-group">
+            <label>Density</label>
+            <select id="themeDensity">
+              <option value="comfortable">Comfortable</option>
+              <option value="compact">Compact</option>
+              <option value="spacious">Spacious</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Bubbles</label>
+            <select id="themeBubbles">
+              <option value="tails">Tails</option>
+              <option value="soft">Soft cards</option>
+              <option value="block">Blocks</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Pattern</label>
+            <select id="themePattern">
+              <option value="dots">Dots</option>
+              <option value="grid">Grid</option>
+              <option value="waves">Waves</option>
+              <option value="none">None</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Glass</label>
+            <input type="range" id="themeGlass" min="0" max="24" step="1">
+          </div>
+          <div class="form-group">
+            <label>Font scale</label>
+            <input type="range" id="themeFontScale" min="92" max="112" step="1">
+          </div>
+          <div class="form-group">
+            <label>Incoming bubbles</label>
+            <input type="color" id="themeBubbleIn">
+          </div>
+          <div class="form-group">
+            <label>Outgoing bubbles</label>
+            <input type="color" id="themeBubbleOut">
+          </div>
+          <div class="form-group">
+            <label>Vibe</label>
+            <select id="themeVibe">
+              <option value="calm">Calm</option>
+              <option value="luminous">Luminous</option>
+              <option value="aurora">Aurora</option>
+              <option value="radar">Radar</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Motion</label>
+            <input type="range" id="themeMotion" min="0" max="100" step="1">
+          </div>
+          <div class="form-group">
+            <label>Glow</label>
+            <input type="range" id="themeGlow" min="0" max="48" step="1">
+          </div>
+          <div class="form-group">
+            <label>Pattern scale</label>
+            <input type="range" id="themePatternScale" min="22" max="96" step="1">
+          </div>
+          <div class="form-group">
+            <label>Wallpaper opacity</label>
+            <input type="range" id="themeWallpaperOpacity" min="0" max="40" step="1">
+          </div>
+          <div class="form-group">
+            <label>Message width</label>
+            <input type="range" id="themeMessageWidth" min="52" max="82" step="1">
+          </div>
+          <div class="form-group">
+            <label>Composer</label>
+            <select id="themeComposer">
+              <option value="glass">Glass</option>
+              <option value="solid">Solid</option>
+              <option value="terminal">Terminal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Avatars</label>
+            <select id="themeAvatars">
+              <option value="squircle">Squircle</option>
+              <option value="circle">Circle</option>
+              <option value="cut">Cut corner</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Chrome</label>
+            <select id="themeChrome">
+              <option value="glass">Glass</option>
+              <option value="solid">Solid</option>
+              <option value="rail">Rail</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Noise</label>
+            <input type="range" id="themeNoise" min="0" max="18" step="1">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="themeResetBtn" class="btn-secondary" type="button">Сброс</button>
+      </div>
+    </div>
+  </div>
+
+  </template>
+  <div id="profileModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Профиль</h2>
+        <button id="profileCloseBtn" class="modal-close" title="Закрыть" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Ник</label>
+          <input type="text" id="profileNickname" placeholder="Ваш ник">
+        </div>
+        <div class="form-group">
+          <label>Тег</label>
+          <input type="text" id="profileTag" placeholder="без @">
+        </div>
+        <div class="form-group">
+          <label>Обои (URL)</label>
+          <input type="text" id="profileWallpaper" placeholder="https://...">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="profileSaveBtn" class="btn-primary" type="button">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="createChatModal" class="modal hidden">
+    <div class="modal-content create-chat-modal-content">
+      <div class="modal-header">
+        <div>
+          <h2>Добавить чат</h2>
+          <div class="create-chat-subtitle">Выберите действие или пользователя</div>
+        </div>
+        <button id="createChatCloseBtn" class="modal-close" title="Закрыть" type="button"><img src="icons/line/close.svg" width="24" height="24" alt=""></button>
+      </div>
+      <div class="modal-body create-chat-modal-body">
+        <div class="create-chat-actions">
+          <button id="createGroupQuickBtn" class="create-chat-action" type="button">
+            <span class="create-chat-action-icon"><img src="icons/line/group_add.svg" width="24" height="24" alt=""></span>
+            <span><strong>Создать группу</strong><small>Общение с несколькими людьми</small></span>
+          </button>
+          <button id="createChannelQuickBtn" class="create-chat-action" type="button">
+            <span class="create-chat-action-icon"><img src="icons/line/campaign.svg" width="24" height="24" alt=""></span>
+            <span><strong>Создать канал</strong><small>Публикации и подписчики</small></span>
+          </button>
+        </div>
+
+        <div id="chatTitleField" class="form-group hidden create-chat-title-field">
+          <label id="chatTitleLabel">Название</label>
+          <input type="text" id="chatTitleInput" placeholder="Введите название">
+        </div>
+
+        <div class="create-chat-users-heading">Личные чаты <span>нажмите на пользователя</span></div>
+        <div id="createChatMembers" class="member-picker create-chat-user-list"></div>
+
+        <select id="chatTypeSelect" class="hidden" aria-hidden="true">
+          <option value="private">Личный чат</option>
+          <option value="group">Группа</option>
+          <option value="channel">Канал</option>
+        </select>
+      </div>
+      <div id="createChatFooter" class="modal-footer create-chat-footer hidden">
+        <button id="createChatCancelModeBtn" class="btn-secondary" type="button">Назад</button>
+        <button id="createChatSubmitBtn" class="btn-primary" type="button">Создать</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="chatManageModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Управление чатом</h2>
+        <button id="chatManageCloseBtn" class="modal-close" title="Закрыть" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Название</label>
+          <input type="text" id="manageChatTitleInput" placeholder="Введите новое название">
+        </div>
+        <div class="modal-footer compact-footer">
+          <button id="renameChatBtn" class="btn-secondary" type="button">Сохранить название</button>
+          <button id="archiveChatBtn" class="btn-secondary" type="button">В архив</button>
+        </div>
+        <div class="form-group">
+          <label>Добавить участника</label>
+          <div id="manageChatMembers" class="member-picker"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="callModal" class="modal hidden">
+    <div class="modal-content call-modal">
+      <div class="modal-header">
+        <h2 id="callTitle">Звонок</h2>
+        <button id="callCloseBtn" class="modal-close" title="Закрыть" type="button">&times;</button>
+      </div>
+
+      <div class="modal-body call-body">
+        <div id="callStage" class="call-stage">
+          <div id="callStatus" class="call-status"></div>
+          <div id="callRemoteGrid" class="call-remote-grid"></div>
+          <video id="remoteVideo" class="call-remote" autoplay playsinline></video>
+          <video id="localVideo" class="call-local" autoplay playsinline muted></video>
+          <audio id="remoteAudio" autoplay></audio>
+        </div>
+
+        <div class="call-controls">
+          <button id="callMicBtn" class="action-btn" title="Микрофон" type="button">
+            <img src="icons/micro.svg" width="20" height="20" alt="mic">
+          </button>
+
+          <button id="callCamBtn" class="action-btn" title="Камера" type="button">
+            <img src="icons/camera.svg" width="20" height="20" alt="camera">
+          </button>
+
+          <button id="callScreenBtn" class="action-btn" title="Демонстрация экрана" type="button">
+            <img src="icons/screen.svg" width="20" height="20" alt="screen">
+          </button>
+
+          <button id="callFullscreenBtn" class="action-btn" title="На весь экран" type="button">
+            <img src="icons/fullscreen.svg" width="20" height="20" alt="fullscreen">
+          </button>
+
+          <button id="callRecordBtn" class="action-btn call-record-btn" title="Запись разговора" type="button" aria-label="Запись разговора">
+            <span class="call-record-dot"></span>
+            <span class="call-record-text">REC</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-footer call-footer">
+        <button id="callDecline" class="btn-secondary" type="button">Отклонить</button>
+        <button id="callAccept" class="btn-primary" type="button">Принять</button>
+        <button id="callHangup" class="btn-secondary" type="button">Завершить</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="forwardModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Переслать сообщение</h2>
+        <button id="forwardCloseBtn" class="modal-close" title="Закрыть" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="forward-preview-card">
+          <div class="reply-bar-label">Источник</div>
+          <div id="forwardPreviewText" class="forward-preview-text"></div>
+        </div>
+        <div id="forwardTargets" class="forward-targets"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=26" defer></script>
+  <script src="app-overrides.js?v=72" defer></script>
+</body>
+</html>

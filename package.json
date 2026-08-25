@@ -1,0 +1,19 @@
+{
+  "name": "scpgram-v2",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Compact end-to-end encrypted messenger built from ScpGram v1 foundations.",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test test/*.test.js",
+    "smoke": "node --test test/smoke.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase-admin": "^13.8.0",
+    "jsonwebtoken": "^9.0.2",
+    "web-push": "^3.6.7",
+    "ws": "^8.18.0"
+  }
+}
